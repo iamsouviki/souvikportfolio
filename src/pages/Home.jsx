@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { motion } from 'framer-motion';
 import {
   FiArrowRight,
@@ -9,9 +9,10 @@ import {
   FiFileText,
 } from 'react-icons/fi';
 import { FaLinkedinIn, FaGithub } from 'react-icons/fa';
-import AmbientScene from '../components/3d/AmbientScene';
 import MinimalNav from '../components/layout/MinimalNav';
 import EditorialPortrait from '../components/home/EditorialPortrait';
+
+const AmbientScene = lazy(() => import('../components/3d/AmbientScene'));
 import {
   PERSONAL_INFO,
   ABOUT_SECTION,
@@ -69,7 +70,9 @@ export default function Home() {
 
   return (
     <div className="relative min-h-screen bg-[#09090d] text-[#f4f4f6] overflow-x-hidden">
-      <AmbientScene />
+      <Suspense fallback={null}>
+        <AmbientScene />
+      </Suspense>
       <MinimalNav activeSection={activeSection} />
 
       <main className="relative z-20">
@@ -164,6 +167,7 @@ export default function Home() {
                 videoSrc={PERSONAL_INFO.portraitVideoPath}
                 imageSrc={PERSONAL_INFO.portraitPath}
                 className="h-full w-full"
+                desktopOnly
               />
             </div>
           </div>
@@ -235,6 +239,7 @@ export default function Home() {
               videoSrc={PERSONAL_INFO.portraitVideoPath}
               imageSrc={PERSONAL_INFO.portraitPath}
               className="h-full w-full"
+              desktopOnly
             />
           </div>
           <div className="relative z-10 space-y-4 mb-16">
@@ -295,6 +300,7 @@ export default function Home() {
               videoSrc={PERSONAL_INFO.aboutVideoPath}
               imageSrc={PERSONAL_INFO.aboutPosterPath}
               className="h-full w-full"
+              desktopOnly
             />
           </div>
           <div className="relative z-10 space-y-4 mb-16">
@@ -504,6 +510,7 @@ export default function Home() {
               videoSrc={PERSONAL_INFO.portraitVideoPath}
               imageSrc={PERSONAL_INFO.portraitPath}
               className="h-full w-full"
+              desktopOnly
             />
           </div>
 
