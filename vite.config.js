@@ -12,11 +12,14 @@ export default defineConfig({
       output: {
         manualChunks: (id) => {
           if (id.includes('node_modules')) {
+            if (id.includes('three') || id.includes('@react-three')) {
+              return 'three';
+            }
+            if (id.includes('framer-motion') || id.includes('motion-dom')) {
+              return 'animations';
+            }
             if (id.includes('react')) {
               return 'vendor';
-            }
-            if (id.includes('framer-motion') || id.includes('react-type-animation')) {
-              return 'animations';
             }
           }
         },
