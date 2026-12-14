@@ -4,6 +4,7 @@ export const SOCIAL_LINKS = {
     linkedin: 'https://www.linkedin.com/in/iamsouviki',
     github: 'https://github.com/iamsouviki',
     portfolio: 'https://souvikportfolio.web.app',
+    githubPages: 'https://iamsouviki.github.io/souvikportfolio/',
 };
 
 export const PERSONAL_INFO = {
@@ -15,10 +16,10 @@ export const PERSONAL_INFO = {
     taglinePrimary: 'Engineering scalable enterprise systems.',
     taglineItalic: 'Integrating GenAI where it counts.',
     bio: 'Software Engineer with 5+ years of experience building high-availability Java Spring Boot microservices, React & React Native applications, and production GenAI (Hybrid RAG & MCP) solutions.',
-    portraitPath: '/assets/images/souvik-editorial.png',
-    portraitVideoPath: '/assets/images/souvik-avatar.webm',
-    aboutVideoPath: '/assets/images/souvik-about.webm',
-    aboutPosterPath: '/assets/images/souvik-editorial.png',
+    portraitPath: './assets/images/souvik-editorial.png',
+    portraitVideoPath: './assets/images/souvik-avatar.webm',
+    aboutVideoPath: './assets/images/souvik-about.webm',
+    aboutPosterPath: './assets/images/souvik-editorial.png',
     resumeUrl: 'https://drive.google.com/file/d/1HbY7VxRYM69xoh4hxY-ARCx5wnfBVzG9/view',
     location: 'Kolkata, India',
     yearsOfExperience: '5+',
