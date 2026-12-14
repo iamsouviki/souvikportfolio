@@ -79,10 +79,19 @@ export default function Home() {
         {/* 00 — HERO */}
         <section
           id="home"
-          className="min-h-screen flex items-center max-w-7xl mx-auto px-6 md:px-12 pt-28 pb-16"
+          className="min-h-screen flex items-center max-w-7xl mx-auto px-6 md:px-12 pt-24 pb-16"
         >
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-7">
+            <div className="lg:col-span-7 space-y-6">
+              {/* Mobile Hero Media (Top of Hero, above name) */}
+              <div className="lg:hidden">
+                <EditorialPortrait
+                  videoSrc={PERSONAL_INFO.portraitVideoPath}
+                  imageSrc={PERSONAL_INFO.portraitPath}
+                  className="h-[340px] max-w-xs mx-auto"
+                />
+              </div>
+
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -129,15 +138,6 @@ export default function Home() {
               >
                 {PERSONAL_INFO.bio}
               </motion.p>
-
-              {/* Mobile Hero Media */}
-              <div className="lg:hidden pt-2">
-                <EditorialPortrait
-                  videoSrc={PERSONAL_INFO.portraitVideoPath}
-                  imageSrc={PERSONAL_INFO.portraitPath}
-                  className="h-[420px] max-w-xs mx-auto"
-                />
-              </div>
 
               <motion.div
                 initial={{ opacity: 0, y: 16 }}
