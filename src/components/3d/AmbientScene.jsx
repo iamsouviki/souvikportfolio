@@ -83,8 +83,8 @@ export default function AmbientScene() {
         </Canvas>
       )}
       <div
-        className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[900px] h-[420px] rounded-full blur-[160px] opacity-25"
-        style={{ background: 'radial-gradient(circle, #9f1239 0%, transparent 70%)' }}
+        className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[900px] h-[420px] opacity-30"
+        style={{ background: 'radial-gradient(ellipse at center, rgba(159, 18, 57, 0.45) 0%, transparent 70%)' }}
       />
     </div>
   );
