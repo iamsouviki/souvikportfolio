@@ -1,10 +1,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { PERSONAL_INFO } from '../../config/constants';
 
+const isAppleWebKit = () => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua);
+  const isDesktopSafari = /safari/i.test(ua) && !/chrome|android|edg|opr/i.test(ua);
+  return isIOS || isDesktopSafari;
+};
+
 /**
  * Cross-browser transparent HD <video>:
- * - Safari (macOS & iOS): HEVC with Alpha (.mov, hvc1)
- * - Chrome / Firefox / Edge: VP9 with Alpha (.webm)
+ * - Safari / iOS WebKit: HEVC with Alpha (.mov, hvc1)
+ * - Chrome / Firefox / Edge / Android: VP9 with Alpha (.webm)
  * Replays once from 0 when scrolled into view, with PNG fallback.
  */
 export default function EditorialPortrait({
@@ -23,6 +31,9 @@ export default function EditorialPortrait({
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
 
+  const activeVideoSrc = isAppleWebKit() && movSrc ? movSrc : videoSrc;
+  const activeMime = isAppleWebKit() && movSrc ? 'video/mp4; codecs="hvc1"' : 'video/webm';
+
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
     const update = () => setIsDesktop(mq.matches);
@@ -37,7 +48,7 @@ export default function EditorialPortrait({
 
   useEffect(() => {
     setVideoFailed(false);
-  }, [videoSrc, movSrc]);
+  }, [activeVideoSrc]);
 
   useEffect(() => {
     if (desktopOnly && !isDesktop) return;
@@ -59,7 +70,7 @@ export default function EditorialPortrait({
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [videoFailed, videoSrc, movSrc, desktopOnly, isDesktop]);
+  }, [videoFailed, activeVideoSrc, desktopOnly, isDesktop]);
 
   useEffect(() => {
     if (!isDesktop) return;
@@ -102,8 +113,9 @@ export default function EditorialPortrait({
           }}
         />
 
-        {!videoFailed && (movSrc || videoSrc) && inView ? (
+        {!videoFailed && activeVideoSrc && inView ? (
           <video
+            key={activeVideoSrc}
             ref={videoRef}
             autoPlay
             muted
@@ -113,8 +125,7 @@ export default function EditorialPortrait({
             onError={() => setVideoFailed(true)}
             className="relative z-10 h-full w-auto max-w-full object-contain object-bottom select-none"
           >
-            {movSrc && <source src={movSrc} type='video/mp4; codecs="hvc1"' />}
-            {videoSrc && <source src={videoSrc} type="video/webm" />}
+            <source src={activeVideoSrc} type={activeMime} />
           </video>
         ) : (
           <img
