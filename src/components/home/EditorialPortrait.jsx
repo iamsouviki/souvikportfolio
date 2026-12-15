@@ -2,12 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { PERSONAL_INFO } from '../../config/constants';
 
 /**
- * Reusable transparent HD <video> that replays once from 0 whenever its section
- * scrolls into view (no infinite loop, rests cleanly on open-eyed final frame).
- * Prevents hidden desktop-only videos from downloading on mobile viewports.
+ * Cross-browser transparent HD <video>:
+ * - Safari (macOS & iOS): HEVC with Alpha (.mov, hvc1)
+ * - Chrome / Firefox / Edge: VP9 with Alpha (.webm)
+ * Replays once from 0 when scrolled into view, with PNG fallback.
  */
 export default function EditorialPortrait({
   videoSrc = PERSONAL_INFO.portraitVideoPath,
+  movSrc = PERSONAL_INFO.portraitMovPath,
   imageSrc = PERSONAL_INFO.portraitPath,
   className = '',
   desktopOnly = false,
@@ -25,15 +27,18 @@ export default function EditorialPortrait({
     const mq = window.matchMedia('(min-width: 1024px)');
     const update = () => setIsDesktop(mq.matches);
     update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }
+    mq.addListener(update);
+    return () => mq.removeListener(update);
   }, []);
 
   useEffect(() => {
     setVideoFailed(false);
-  }, [videoSrc]);
+  }, [videoSrc, movSrc]);
 
-  // Only load & replay video when section is actually in viewport
   useEffect(() => {
     if (desktopOnly && !isDesktop) return;
     const el = containerRef.current;
@@ -50,11 +55,11 @@ export default function EditorialPortrait({
           }
         }
       },
-      { threshold: 0.25 }
+      { threshold: 0.2 }
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [videoFailed, videoSrc, desktopOnly, isDesktop]);
+  }, [videoFailed, videoSrc, movSrc, desktopOnly, isDesktop]);
 
   useEffect(() => {
     if (!isDesktop) return;
@@ -97,7 +102,7 @@ export default function EditorialPortrait({
           }}
         />
 
-        {!videoFailed && videoSrc && inView ? (
+        {!videoFailed && (movSrc || videoSrc) && inView ? (
           <video
             ref={videoRef}
             autoPlay
@@ -108,7 +113,8 @@ export default function EditorialPortrait({
             onError={() => setVideoFailed(true)}
             className="relative z-10 h-full w-auto max-w-full object-contain object-bottom select-none"
           >
-            <source src={videoSrc} type="video/webm" />
+            {movSrc && <source src={movSrc} type='video/mp4; codecs="hvc1"' />}
+            {videoSrc && <source src={videoSrc} type="video/webm" />}
           </video>
         ) : (
           <img
