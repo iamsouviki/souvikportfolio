@@ -104,12 +104,12 @@ export default function EditorialPortrait({
             : undefined
         }
       >
-        {/* Subtle crimson studio rim backlight */}
+        {/* Subtle crimson studio rim backlight (zero-blur gradient for smooth Safari scrolling) */}
         <div
-          className="absolute inset-x-10 bottom-12 top-24 rounded-full blur-[100px] opacity-30"
+          className="absolute inset-x-4 bottom-6 top-16 opacity-35"
           style={{
             background:
-              'radial-gradient(circle at 55% 40%, rgba(225,29,72,0.45), rgba(159,18,57,0.12) 55%, transparent 75%)',
+              'radial-gradient(ellipse at 55% 42%, rgba(225,29,72,0.4) 0%, rgba(159,18,57,0.12) 45%, transparent 72%)',
           }}
         />
 
