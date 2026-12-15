@@ -87,6 +87,7 @@ export default function Home() {
               <div className="lg:hidden">
                 <EditorialPortrait
                   videoSrc={PERSONAL_INFO.portraitVideoPath}
+                  movSrc={PERSONAL_INFO.portraitMovPath}
                   imageSrc={PERSONAL_INFO.portraitPath}
                   className="h-[340px] max-w-xs mx-auto"
                 />
@@ -165,6 +166,7 @@ export default function Home() {
             <div className="hidden lg:block lg:col-span-5 h-[80vh]">
               <EditorialPortrait
                 videoSrc={PERSONAL_INFO.portraitVideoPath}
+                movSrc={PERSONAL_INFO.portraitMovPath}
                 imageSrc={PERSONAL_INFO.portraitPath}
                 className="h-full w-full"
                 desktopOnly
@@ -183,6 +185,7 @@ export default function Home() {
             <div className="lg:col-span-5 lg:sticky lg:top-24 h-[440px] lg:h-[76vh]">
               <EditorialPortrait
                 videoSrc={PERSONAL_INFO.aboutVideoPath}
+                movSrc={PERSONAL_INFO.aboutMovPath}
                 imageSrc={PERSONAL_INFO.aboutPosterPath}
                 className="h-full w-full"
               />
@@ -237,6 +240,7 @@ export default function Home() {
           <div className="hidden lg:block absolute right-0 top-16 w-[40vw] h-[560px] opacity-20 pointer-events-none">
             <EditorialPortrait
               videoSrc={PERSONAL_INFO.portraitVideoPath}
+              movSrc={PERSONAL_INFO.portraitMovPath}
               imageSrc={PERSONAL_INFO.portraitPath}
               className="h-full w-full"
               desktopOnly
@@ -298,6 +302,7 @@ export default function Home() {
           <div className="hidden lg:block absolute right-0 top-12 w-[40vw] h-[560px] opacity-20 pointer-events-none">
             <EditorialPortrait
               videoSrc={PERSONAL_INFO.aboutVideoPath}
+              movSrc={PERSONAL_INFO.aboutMovPath}
               imageSrc={PERSONAL_INFO.aboutPosterPath}
               className="h-full w-full"
               desktopOnly
@@ -508,6 +513,7 @@ export default function Home() {
           <div className="hidden lg:block absolute right-0 top-10 w-[38vw] h-[520px] opacity-30 pointer-events-none">
             <EditorialPortrait
               videoSrc={PERSONAL_INFO.portraitVideoPath}
+              movSrc={PERSONAL_INFO.portraitMovPath}
               imageSrc={PERSONAL_INFO.portraitPath}
               className="h-full w-full"
               desktopOnly

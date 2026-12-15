@@ -15,12 +15,6 @@ export default defineConfig({
             if (id.includes('three') || id.includes('@react-three')) {
               return 'three';
             }
-            if (id.includes('framer-motion') || id.includes('motion-dom')) {
-              return 'animations';
-            }
-            if (id.includes('react')) {
-              return 'vendor';
-            }
           }
         },
       },

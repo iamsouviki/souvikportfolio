@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -61,16 +61,27 @@ function StarField() {
 }
 
 export default function AmbientScene() {
+  const [enableWebGL, setEnableWebGL] = useState(false);
+
+  useEffect(() => {
+    // Only mount WebGL on desktop viewports to prevent iOS/mobile WebKit GPU stalls
+    const check = () => setEnableWebGL(window.innerWidth >= 1024);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
   return (
     <div className="fixed inset-0 z-0 pointer-events-none">
-      <Canvas
-        camera={{ position: [0, 0, 6], fov: 50 }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: false, alpha: true }}
-      >
-        <StarField />
-      </Canvas>
-      {/* Subtle crimson ambient corner glow */}
+      {enableWebGL && (
+        <Canvas
+          camera={{ position: [0, 0, 6], fov: 50 }}
+          dpr={[1, 1.5]}
+          gl={{ antialias: false, alpha: true }}
+        >
+          <StarField />
+        </Canvas>
+      )}
       <div
         className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[900px] h-[420px] rounded-full blur-[160px] opacity-25"
         style={{ background: 'radial-gradient(circle, #9f1239 0%, transparent 70%)' }}
