@@ -1,6 +1,6 @@
-# Souvik Portfolio — 3D Editorial Developer Portfolio
+# Souvik Portfolio — Interactive 3D Jelly-Glass Portfolio
 
-A cinematic, dark-obsidian personal portfolio built with **React**, **Vite**, **Tailwind CSS**, **Framer Motion**, and **Three.js (`@react-three/fiber`)**, featuring transparent VP9 WebM avatar videos with scroll-triggered replay and a WebGL particle backdrop.
+An interactive, scroll-driven developer portfolio built with **React 19**, **Vite 8**, **Tailwind CSS 3**, **GSAP**, and a live **WebGL2 (`GLSL3`) SDF Raymarching** 3D jelly mascot in **Three.js**, paired with cross-browser transparent portrait video (`HEVC-alpha` for Safari/iOS, `VP9 WebM` for Chromium/Firefox).
 
 ## Live Deployments
 
@@ -9,22 +9,51 @@ A cinematic, dark-obsidian personal portfolio built with **React**, **Vite**, **
 
 ---
 
+## Screenshots
+
+### Hero & Role Morph (`#be`)
+![Hero Section](./docs/screenshots/hero.png)
+
+### Technical Arsenal Carousel (`#skills`)
+![Skills Section](./docs/screenshots/skills.png)
+
+### Projects & Multi-Blob Split (`#projects`)
+![Projects Section](./docs/screenshots/projects.png)
+
+### Contact & CTA (`#contact`)
+![Contact Section](./docs/screenshots/contact.png)
+
+---
+
 ## Features
 
-- **Editorial Dark UI:** High-contrast `#09090d` obsidian canvas, `Syne` display + `Instrument Serif` italic typography, and `#e11d48` crimson accents.
-- **Transparent HD Video Avatars:** Alpha-keyed `VP9` WebM videos (`yuva420p`) that replay once when scrolled into view (`IntersectionObserver`), with automatic PNG fallback.
-- **3D WebGL Starfield:** Lazy-loaded `@react-three/fiber` particle field so initial paint stays fast on mobile devices.
-- **Mobile-Optimized Loading:** Code-split Three.js & animation bundles, viewport-gated media loading, and `desktopOnly` guards so mobile browsers never download hidden desktop assets.
-- **Single-Config Content:** All profile copy, skills, projects, experience, education, and credentials live in [`src/config/constants.js`](src/config/constants.js).
+- **Live WebGL2 SDF Raymarching Mascot ([`src/components/3d/JellyCanvas.jsx`](src/components/3d/JellyCanvas.jsx)):**
+  - Real-time `smin` metaball blending, blinking eyes, orbiting droplets, organic wobble, and `elastic.out` click-to-squish physics.
+  - Morphs across 6 distinct 3D shapes (Mascot, GenAI Core, Backend Stack, Full-Stack Frame, 4-color Split Team, and Question Mark) synced to scroll & role swaps via GSAP.
+  - Tuned for **iOS & macOS Safari** with adaptive raymarch steps (`44` mobile / `64` desktop), capped DPR (`1.15` / `1.5`), and `webglcontextlost` recovery.
+- **Tinted Gummy-Glass UI ([`src/index.css`](src/index.css), [`src/components/layout/JellyNav.jsx`](src/components/layout/JellyNav.jsx)):**
+  - `.jelly-surface`, `.jelly-pill`, `.jelly-dark`, `.jelly-white`, and `.jelly-icon-orb` classes with double-rim specular highlights, `-webkit-backdrop-filter`, and `cubic-bezier(0.34, 1.56, 0.64, 1)` spring squish on hover/tap.
+- **7-Section Portfolio Architecture ([`src/pages/Home.jsx`](src/pages/Home.jsx)):**
+  - `#be` Hero with Souvik's portrait, CTAs, `Role focus` morph bar, `Hold still` motion toggle, and `Sound on/off` toggle.
+  - `#about` Career narrative & 4 clickable metric cards.
+  - `#skills` Domain quick-tabs & interactive skill carousel.
+  - `#experience` Full career timeline with sticky period markers.
+  - `#projects` 3-step interactive jelly split + shipped project cards.
+  - `#credentials` Verified Credly certifications, education, & FAQ accordion.
+  - `#contact` Masked email copy (`sou****@gmail.com`), dynamic `mailto:` project builder, & social/resume links.
+- **Cross-Browser Transparent Portrait ([`src/components/home/EditorialPortrait.jsx`](src/components/home/EditorialPortrait.jsx)):**
+  - Automatically serves HEVC with Alpha (`.mov`, `hvc1`) on Apple WebKit (Safari / iOS), VP9 WebM (`.webm`) on Chrome/Firefox/Edge, with `.webp` fallback.
+- **Zero-Asset Web Audio Feedback ([`src/utils/sound.js`](src/utils/sound.js)):**
+  - Synthesizes soft jelly pop sounds on interactions when `Sound on` is enabled.
 
 ---
 
 ## Tech Stack
 
 - **Framework:** React 19 + Vite 8
-- **Styling:** Tailwind CSS 3
-- **3D & Motion:** Three.js, `@react-three/fiber`, Framer Motion
-- **Icons:** `react-icons`
+- **Styling:** Tailwind CSS 3 (`Bagel Fat One` display + `Figtree` body fonts)
+- **3D & Motion:** Three.js (`ShaderMaterial` `GLSL3`), GSAP
+- **Icons:** `react-icons` (`react-icons/fi`, `react-icons/fa`)
 - **Hosting:** Firebase Hosting + GitHub Pages
 
 ---
@@ -38,23 +67,25 @@ npm install
 npm run dev
 ```
 
-### Build for Production
+### Build & Lint
 
 ```bash
 npm run build
 npm run preview
+npm run lint
 ```
 
 ---
 
 ## Customization
 
-1. **Profile & Content:** Edit [`src/config/constants.js`](src/config/constants.js) (`PERSONAL_INFO`, `ABOUT_SECTION`, `SKILL_GROUPS`, `PROJECTS`, `EXPERIENCES`, `EDUCATION`, `CERTIFICATIONS`, `SOCIAL_LINKS`).
-2. **Avatar Media:** Replace files in `public/assets/images/`:
-   - `souvik-avatar.webm` — Hero & background transparent WebM video
-   - `souvik-about.webm` — About section transparent WebM video
-   - `souvik-editorial.png` — Static transparent PNG fallback
-3. **Favicon & Icons:** Replace `public/favicon.png` and `public/icons/Icon-192.png`.
+1. **Core Portfolio Data:** Edit [`src/config/constants.js`](src/config/constants.js) (`PERSONAL_INFO`, `ABOUT_SECTION`, `SKILL_GROUPS`, `PROJECTS`, `EXPERIENCES`, `EDUCATION`, `CERTIFICATIONS`, `SOCIAL_LINKS`).
+2. **Themes, Role Presets & FAQ:** Edit [`src/config/jellicoData.js`](src/config/jellicoData.js) (`SECTION_THEMES`, `ROLE_PRESETS`, `WHO_ROLES`, `SPLIT_STEPS`, `FAQ_ITEMS`).
+3. **Portrait Media:** Replace files in `public/assets/images/`:
+   - `souvik-avatar.mov` — Safari / iOS HEVC-alpha video
+   - `souvik-avatar.webm` — Chromium / Firefox VP9-alpha video
+   - `souvik-editorial.webp` — Static fallback image
+4. **Favicon & Icons:** Replace `public/favicon.png` and `public/icons/Icon-192.png`.
 
 ---
 
