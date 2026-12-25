@@ -1,42 +1,120 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
-  FiArrowRight,
-  FiArrowUpRight,
+  FiChevronLeft,
+  FiChevronRight,
+  FiPause,
+  FiPlay,
+  FiVolume2,
+  FiVolumeX,
   FiCopy,
   FiCheck,
-  FiMail,
+  FiArrowUpRight,
+  FiArrowRight,
+  FiPlus,
+  FiMinus,
   FiFileText,
+  FiMapPin,
+  FiCpu,
+  FiServer,
+  FiLayout,
+  FiLayers,
+  FiDatabase,
+  FiCloud,
+  FiShield,
+  FiBriefcase,
+  FiAward,
+  FiMail,
+  FiRefreshCw,
 } from 'react-icons/fi';
-import { FaLinkedinIn, FaGithub } from 'react-icons/fa';
-import MinimalNav from '../components/layout/MinimalNav';
+import { FaGithub, FaLinkedinIn } from 'react-icons/fa';
+const JellyCanvas = lazy(() => import('../components/3d/JellyCanvas'));
+import JellyPalette from '../components/3d/JellyPalette';
+import JellyPreview from '../components/3d/JellyPreview';
+import JellyFragments from '../components/home/JellyFragments';
+import JellyStage from '../components/home/JellyStage';
+import { jellyDragProps } from '../components/3d/jellyDrag';
+import JellyNav from '../components/layout/JellyNav';
+import JellyRim from '../components/layout/JellyRim';
 import EditorialPortrait from '../components/home/EditorialPortrait';
-
-const AmbientScene = lazy(() => import('../components/3d/AmbientScene'));
+import { PERSONAL_INFO, SOCIAL_LINKS } from '../config/constants';
 import {
-  PERSONAL_INFO,
+  SECTION_THEMES,
+  JELLY_ROLE_SEQUENCE,
+  resolveJellyRole,
+  WHO_ROLES,
+  TIMELINE_BEATS,
+  SPLIT_STEPS,
+  FAQ_ITEMS,
   ABOUT_SECTION,
-  SKILL_GROUPS,
   PROJECTS,
-  EXPERIENCES,
-  EDUCATION,
   CERTIFICATIONS,
-  SOCIAL_LINKS,
-} from '../config/constants';
+  EDUCATION,
+} from '../config/jellicoData';
+import { playJellyPop } from '../utils/sound';
 
 const SECTION_IDS = [
-  'home',
+  'be',
   'about',
   'skills',
-  'projects',
   'experience',
-  'education',
+  'projects',
+  'credentials',
   'contact',
 ];
 
+const SKILL_ICONS = [FiCpu, FiServer, FiLayout, FiDatabase, FiCloud, FiShield];
+const SHAPE_ICONS = {
+  1: FiCpu,
+  2: FiDatabase,
+  3: FiLayout,
+  6: FiLayout,
+  7: FiCloud,
+  8: FiLayers,
+  9: FiServer,
+  10: FiShield,
+};
+
+function maskEmail(email) {
+  const [local, domain] = email.split('@');
+  if (!domain) return '****';
+  return `${local.slice(0, 3)}****@${domain}`;
+}
+
 export default function Home() {
-  const [activeSection, setActiveSection] = useState('home');
+  const [activeSection, setActiveSection] = useState('be');
+  const [paused, setPaused] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
+  const [squishPulse, setSquishPulse] = useState(0);
+  const sceneRootRef = useRef(null);
+  const jellyStageRef = useRef(null);
+  const skillsStageRef = useRef(null);
+  const aboutStageRef = useRef(null);
+  const projectsStageRef = useRef(null);
+  const credentialsStageRef = useRef(null);
+  const contactStageRef = useRef(null);
+  const swipeStart = useRef(null);
+  const nextFragmentId = useRef(0);
+  const [fragments, setFragments] = useState([]);
+  const [careerIndex, setCareerIndex] = useState(0);
+  const careerStageRef = useRef(null);
+
+  // Hero role morph state
+  const [heroRoleIndex, setHeroRoleIndex] = useState(0);
+
+
+  // Skills carousel state
+  const [whoIndex, setWhoIndex] = useState(0);
+  const [selectedSkill, setSelectedSkill] = useState(null);
+
+  // Projects split step state
+  const [splitStepIdx, setSplitStepIdx] = useState(1);
+
+  // FAQ accordion state
+  const [openFaq, setOpenFaq] = useState(0);
+
+  // Contact state
   const [copied, setCopied] = useState(false);
+  const [projectGoal, setProjectGoal] = useState('GenAI copilot');
 
   useEffect(() => {
     const observers = SECTION_IDS.map((id) => {
@@ -46,15 +124,139 @@ export default function Home() {
         ([entry]) => {
           if (entry.isIntersecting) setActiveSection(id);
         },
-        { rootMargin: '-40% 0px -45% 0px' }
+        { rootMargin: '-35% 0px -45% 0px' }
       );
       obs.observe(el);
       return obs;
     });
-    return () => observers.forEach((o) => o?.disconnect());
+    const careerObserver = new IntersectionObserver((entries) => {
+      const active = entries.find((entry) => entry.isIntersecting);
+      if (active) setCareerIndex(Number(active.target.dataset.careerBeat));
+    }, { rootMargin: '-48% 0px -48% 0px' });
+    document.querySelectorAll('[data-career-beat]').forEach((beat) => careerObserver.observe(beat));
+    return () => {
+      observers.forEach((observer) => observer?.disconnect());
+      careerObserver.disconnect();
+    };
   }, []);
 
+  const triggerSquish = (pitch = 1.15) => {
+    setSquishPulse((c) => c + 1);
+    playJellyPop(soundOn, pitch);
+  };
+
+  const baseTheme = SECTION_THEMES[activeSection] || SECTION_THEMES.be;
+  const heroTheme = JELLY_ROLE_SEQUENCE[heroRoleIndex];
+  const heroDisplay = heroTheme.display;
+  const skillGroup = WHO_ROLES[whoIndex];
+  const skillLabel = selectedSkill || skillGroup.title;
+  const skillTheme = selectedSkill ? resolveJellyRole(selectedSkill) : skillGroup;
+  const projectTheme = { ...SECTION_THEMES.projects, split: SPLIT_STEPS[splitStepIdx].split };
+  const careerTheme = TIMELINE_BEATS[careerIndex];
+  const activeTheme = {
+    ...baseTheme,
+    ...(activeSection === 'be' ? heroTheme : {}),
+    ...(activeSection === 'skills' ? skillTheme : {}),
+    ...(activeSection === 'experience' ? careerTheme : {}),
+  };
+  const activeBg = activeTheme.bg;
+  const activeText = activeTheme.text;
+  const activeJellyColor = activeTheme.jellyColor;
+  const activeRimColor = activeTheme.rimColor;
+  const activeShape = activeTheme.shape;
+  const activeSplit = activeSection === 'projects' ? projectTheme.split : baseTheme.split;
+  const anchorRef = {
+    be: jellyStageRef,
+    about: aboutStageRef,
+    skills: skillsStageRef,
+    experience: careerStageRef,
+    projects: projectsStageRef,
+    credentials: credentialsStageRef,
+    contact: contactStageRef,
+  }[activeSection];
+
+  const scrollTo = (id) => {
+    triggerSquish(1.1);
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const detachFragment = (label, theme, x, y, origin) => {
+    const id = nextFragmentId.current++;
+    setFragments((pieces) => [...pieces, {
+      id, label, theme, origin,
+      x: Math.max(0.10, Math.min(0.90, x)),
+      y: Math.max(0.15, Math.min(0.84, y)),
+    }]);
+    playJellyPop(soundOn, 1.28);
+    return id;
+  };
+
+  const moveFragment = (id, x, y) => {
+    setFragments((pieces) => pieces.map((piece) => piece.id === id ? {
+      ...piece, x: Math.max(0.09, Math.min(0.91, x)), y: Math.max(0.14, Math.min(0.86, y)), settling: false,
+    } : piece));
+  };
+
+  const mergeFragment = (id) => {
+    setFragments((pieces) => pieces.flatMap((piece) => {
+      if (piece.id !== id) return [piece];
+      if (!piece.origin) return [];
+      return [{ ...piece, x: 0.5, y: 0.5, merging: true }];
+    }));
+    triggerSquish(0.9);
+  };
+
+  const dockFragment = (id, x, y) => {
+    setFragments((pieces) => {
+      const current = pieces.find((piece) => piece.id === id);
+      if (!current?.origin) return pieces;
+      const inCarousel = current.origin === 'skills';
+      const columns = inCarousel ? [0.29, 0.71] : [0.16, 0.84];
+      const rows = inCarousel ? [0.17, 0.82, 0.52] : [0.31, 0.58, 0.80];
+      const slots = columns.flatMap((left) => rows.map((top, index) => ({
+        x: left, y: top, distance: Math.hypot(left - x, top - y) + (inCarousel && index === 2 ? 0.35 : 0),
+      })));
+      const available = slots
+        .filter((slot) => !pieces.some((piece) => (
+          piece.id !== id && piece.origin === current.origin && !piece.merging &&
+          Math.hypot(piece.x - slot.x, piece.y - slot.y) < 0.20
+        )))
+        .sort((first, second) => first.distance - second.distance);
+      const nearest = available[0];
+      const target = nearest
+        ? { x: nearest.x, y: nearest.y }
+        : { x: columns[x < 0.5 ? 0 : 1], y: Math.max(0.18, Math.min(0.82, y)) };
+
+      return pieces.map((piece) => piece.id === id ? { ...piece, ...target, settling: true } : piece);
+    });
+  };
+
+  const renderJellyCopies = (origin) => (
+    <JellyFragments
+      fragments={fragments.filter((piece) => piece.origin === origin)}
+      onMove={moveFragment}
+      onMerge={mergeFragment}
+      onSplit={(piece, x, y) => {
+        const id = detachFragment(piece.label, piece.theme, x, y, origin);
+        dockFragment(id, x, y);
+      }}
+      onMerged={(id) => setFragments((pieces) => pieces.filter((piece) => piece.id !== id))}
+    />
+  );
+
+  const handleSwapRole = () => {
+    setHeroRoleIndex((index) => (index + 1) % JELLY_ROLE_SEQUENCE.length);
+    playJellyPop(soundOn, 1.25);
+  };
+
+  const cycleWho = (direction) => {
+    triggerSquish(direction > 0 ? 1.15 : 0.9);
+    setSelectedSkill(null);
+    setWhoIndex((previous) => (previous + direction + WHO_ROLES.length) % WHO_ROLES.length);
+  };
+
   const copyEmail = async () => {
+    triggerSquish(1.3);
     try {
       await navigator.clipboard.writeText(SOCIAL_LINKS.email);
       setCopied(true);
@@ -64,567 +266,796 @@ export default function Home() {
     }
   };
 
-  const scrollTo = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+  const buildMailto = () => {
+    const subject = encodeURIComponent(`Let's build: ${projectGoal || 'Software / GenAI Project'}`);
+    const body = encodeURIComponent(
+      `Hi Souvik,\n\nI'd love to discuss working together on a ${projectGoal || 'new project'}.\n\nBest,`
+    );
+    return `mailto:${SOCIAL_LINKS.email}?subject=${subject}&body=${body}`;
   };
 
+  const ActiveSkillIcon = SKILL_ICONS[whoIndex] || FiCpu;
+  const HeroRoleIcon = SHAPE_ICONS[heroTheme.shape] || FiCpu;
+
   return (
-    <div className="relative min-h-screen bg-[#09090d] text-[#f4f4f6] overflow-x-hidden">
+    <div
+      ref={sceneRootRef}
+      className="relative min-h-[100dvh] transition-colors duration-500 ease-out"
+      style={{ color: activeText, '--jelly-ink': activeText, '--jelly-page': activeBg }}
+    >
+      <JellyPalette color={activeBg} anchorRef={anchorRef} />
+
+      {/* Live WebGL2 SDF Raymarching Jelly Mascot (lazy-loaded for fast FCP) */}
       <Suspense fallback={null}>
-        <AmbientScene />
+        <JellyCanvas
+          heroStageRef={jellyStageRef}
+          sceneRootRef={sceneRootRef}
+          anchorRef={anchorRef}
+          onDetach={detachFragment}
+          onMovePiece={moveFragment}
+          onDockPiece={dockFragment}
+          shape={activeShape}
+          split={activeSplit}
+          squishPulse={squishPulse}
+          offset={baseTheme.offset}
+          scale={baseTheme.scale}
+          jellyColor={activeJellyColor}
+          rimColor={activeRimColor}
+          paused={paused}
+        />
       </Suspense>
-      <MinimalNav activeSection={activeSection} />
+
+      {/* Floating Jelly-Glass Top Navigation */}
+      <JellyNav
+        activeSection={activeSection}
+        textColor={activeText}
+        onNavigate={scrollTo}
+      />
 
       <main className="relative z-20">
-        {/* 00 — HERO */}
+        {/* 1. #be — PORTFOLIO HERO + JELLICO MORPH */}
         <section
-          id="home"
-          className="min-h-screen flex items-center max-w-7xl mx-auto px-6 md:px-12 pt-24 pb-16"
+          id="be"
+          className="relative min-h-[100dvh] flex flex-col justify-between max-w-7xl mx-auto px-5 sm:px-10 pt-24 pb-8"
         >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              {/* Mobile Hero Media (Top of Hero, above name) */}
-              <div className="lg:hidden">
+          {/* Main Hero Grid: Left Identity | Center 3D Jelly Stage | Right Portrait */}
+          <div className="my-auto grid grid-cols-1 md:grid-cols-12 gap-6 items-center py-6">
+            <div className="contents lg:col-span-5 lg:block lg:space-y-4">
+              <div className="order-first md:col-span-12 justify-self-center inline-flex items-center gap-2 jelly-pill jelly-rimmed px-3.5 py-1.5 rounded-full text-center text-[11px] font-bold uppercase tracking-[0.16em] lg:text-left">
+                <JellyRim />
+                <span
+                  className="jelly-icon-orb w-5 h-5 text-white shrink-0"
+                  style={{ backgroundColor: heroTheme.jellyColor }}
+                >
+                  <HeroRoleIcon className="w-3 h-3" />
+                </span>
+                <span>{PERSONAL_INFO.eyebrow}</span>
+              </div>
+
+              <div className="md:col-span-6 space-y-4 text-center lg:text-left">
+                <div className="space-y-1.5">
+                  <h1 className="font-display text-5xl sm:text-6xl xl:text-[4.75rem] leading-[0.94] tracking-tight">
+                    {PERSONAL_INFO.name}
+                  </h1>
+                  <p className="text-lg sm:text-xl font-bold opacity-90">
+                    {PERSONAL_INFO.taglinePrimary}{' '}
+                    <span className="opacity-75 font-semibold">
+                      {PERSONAL_INFO.taglineItalic}
+                    </span>
+                  </p>
+                </div>
+
+                <p className="text-sm sm:text-base font-medium opacity-85 max-w-md mx-auto lg:mx-0 leading-relaxed">
+                  {PERSONAL_INFO.bio}
+                </p>
+
+                {/* Primary Portfolio CTAs (all glossy jelly) */}
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => scrollTo('projects')}
+                    className="jelly-dark jelly-rimmed px-5 py-2.5 rounded-full text-sm font-bold flex items-center gap-2"
+                  >
+                    <JellyRim tone="dark" />
+                    <span>View Projects</span>
+                    <FiArrowRight className="w-4 h-4" />
+                  </button>
+                  <a
+                    href={PERSONAL_INFO.resumeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => triggerSquish(1.2)}
+                    className="jelly-pill jelly-rimmed px-4 py-2.5 rounded-full text-sm font-bold flex items-center gap-2"
+                  >
+                    <JellyRim />
+                    <FiFileText className="w-4 h-4" />
+                    <span>Resume</span>
+                  </a>
+                  <a
+                    href={SOCIAL_LINKS.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="GitHub"
+                    className="jelly-pill jelly-rimmed p-2.5 rounded-full"
+                  >
+                    <JellyRim />
+                    <FaGithub className="w-5 h-5" />
+                  </a>
+                  <a
+                    href={SOCIAL_LINKS.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="LinkedIn"
+                    className="jelly-pill jelly-rimmed p-2.5 rounded-full"
+                  >
+                    <JellyRim />
+                    <FaLinkedinIn className="w-5 h-5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="md:col-span-6 lg:col-span-4 min-w-0 text-center">
+              <p role="status" className="jelly-role-name font-display">
+                <span key={heroDisplay}>{heroDisplay}</span>
+              </p>
+              <div className="jelly-stage-area" data-jelly-copy-area="be">
+                <button
+                  ref={jellyStageRef}
+                  {...jellyDragProps(heroDisplay, heroTheme)}
+                  type="button"
+                  aria-label="Squish the jelly mascot"
+                  aria-describedby="jelly-instructions"
+                  onClick={() => triggerSquish(1.05)}
+                  className="jelly-stage"
+                  style={{ '--jelly-fill': heroTheme.jellyColor, '--jelly-rim': heroTheme.rimColor }}
+                >
+                  <span className="jelly-fallback" data-shape={heroTheme.shape} aria-hidden="true" />
+                </button>
+                {renderJellyCopies('be')}
+              </div>
+              <p id="jelly-instructions" className="text-sm font-bold text-center mb-3">
+                Pull a jelly to split off a copy.
+              </p>
+
+              <button
+                type="button"
+                onClick={handleSwapRole}
+                className="jelly-white jelly-rimmed jelly-swap-button mx-auto flex min-h-11 items-center gap-2 rounded-full px-5 py-2 text-sm font-bold"
+              >
+                <JellyRim tone="light" deform={false} />
+                <FiRefreshCw aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Swap</span>
+              </button>
+            </div>
+
+            <div className="order-first md:col-span-12 lg:order-none lg:col-span-3 flex flex-col items-center lg:items-end justify-center">
+              <div className="jelly-surface jelly-rimmed rounded-[2.25rem] p-3 w-[210px] sm:w-[235px] h-[265px] sm:h-[300px] flex flex-col justify-end">
+                <JellyRim />
                 <EditorialPortrait
                   videoSrc={PERSONAL_INFO.portraitVideoPath}
                   movSrc={PERSONAL_INFO.portraitMovPath}
                   imageSrc={PERSONAL_INFO.portraitPath}
-                  className="h-[340px] max-w-xs mx-auto"
+                  className="w-full h-full"
                 />
               </div>
 
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex items-center gap-3"
-              >
-                <span className="w-6 h-px bg-crimson" />
-                <span className="text-[11px] tracking-[0.26em] uppercase text-white/60 font-medium">
-                  {PERSONAL_INFO.eyebrow}
-                </span>
-              </motion.div>
-
-              <motion.h1
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.75, delay: 0.08 }}
-                className="font-display font-extrabold uppercase tracking-tight leading-[0.88] text-[clamp(3.2rem,8vw,6.8rem)] text-white"
-              >
-                {PERSONAL_INFO.firstName}
-                <br />
-                {PERSONAL_INFO.lastName}
-                <span className="text-crimson">.</span>
-              </motion.h1>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.75, delay: 0.16 }}
-                className="space-y-1"
-              >
-                <p className="text-xl md:text-2xl font-medium text-white/95 tracking-tight">
-                  {PERSONAL_INFO.taglinePrimary}
-                </p>
-                <p className="font-serif italic text-2xl md:text-3xl text-white/80">
-                  {PERSONAL_INFO.taglineItalic}
-                </p>
-              </motion.div>
-
-              <motion.p
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.75, delay: 0.24 }}
-                className="text-sm md:text-base text-white/60 leading-relaxed max-w-xl"
-              >
-                {PERSONAL_INFO.bio}
-              </motion.p>
-
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.75, delay: 0.32 }}
-                className="flex flex-wrap items-center gap-4 pt-2"
-              >
-                <button
-                  onClick={() => scrollTo('projects')}
-                  className="inline-flex items-center gap-3 bg-white text-[#09090d] font-semibold text-xs tracking-[0.18em] uppercase px-6 py-4 hover:bg-crimson hover:text-white transition-colors"
-                >
-                  EXPLORE MY WORK
-                  <FiArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => scrollTo('about')}
-                  className="inline-flex items-center gap-2 border border-white/20 text-white/85 text-xs tracking-[0.18em] uppercase px-6 py-4 hover:border-crimson hover:text-white transition-colors"
-                >
-                  ABOUT ME
-                </button>
-              </motion.div>
+              <div className="mt-3 jelly-pill jelly-rimmed px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
+                <JellyRim />
+                <FiMapPin className="w-3.5 h-3.5" />
+                <span>{PERSONAL_INFO.location} · {PERSONAL_INFO.yearsOfExperience} yrs</span>
+              </div>
             </div>
+          </div>
 
-            {/* Desktop Hero Media (Right) */}
-            <div className="hidden lg:block lg:col-span-5 h-[80vh]">
-              <EditorialPortrait
-                videoSrc={PERSONAL_INFO.portraitVideoPath}
-                movSrc={PERSONAL_INFO.portraitMovPath}
-                imageSrc={PERSONAL_INFO.portraitPath}
-                className="h-full w-full"
-                desktopOnly
-              />
-            </div>
+          <div className="flex justify-center lg:justify-end gap-2 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                triggerSquish(0.95);
+                setPaused((p) => !p);
+              }}
+              className="jelly-pill jelly-rimmed px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5"
+            >
+              <JellyRim />
+              {paused ? <FiPlay className="w-3.5 h-3.5" /> : <FiPause className="w-3.5 h-3.5" />}
+              <span>{paused ? 'Move' : 'Hold still'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !soundOn;
+                setSoundOn(next);
+                setSquishPulse((c) => c + 1);
+                playJellyPop(next, 1.2);
+              }}
+              className="jelly-pill jelly-rimmed px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1.5"
+            >
+              <JellyRim />
+              {soundOn ? <FiVolume2 className="w-3.5 h-3.5" /> : <FiVolumeX className="w-3.5 h-3.5" />}
+              <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
+            </button>
           </div>
         </section>
 
-        {/* 01 — ABOUT */}
+        {/* 2. #about — ABOUT & IMPACT METRICS */}
         <section
           id="about"
-          className="min-h-screen flex items-center max-w-7xl mx-auto px-6 md:px-12 py-28"
+          className="max-w-6xl mx-auto px-5 sm:px-10 py-24 space-y-10"
         >
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            {/* About Media (Always Left of About Section) */}
-            <div className="lg:col-span-5 lg:sticky lg:top-24 h-[440px] lg:h-[76vh]">
-              <EditorialPortrait
-                videoSrc={PERSONAL_INFO.aboutVideoPath}
-                movSrc={PERSONAL_INFO.aboutMovPath}
-                imageSrc={PERSONAL_INFO.aboutPosterPath}
-                className="h-full w-full"
-              />
-            </div>
-
-            <div className="lg:col-span-7 space-y-8">
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                    01
-                  </span>
-                  <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                    ABOUT
-                  </span>
-                </div>
-                <h2 className="font-display font-extrabold uppercase text-4xl md:text-6xl leading-[0.95] tracking-tight">
-                  {ABOUT_SECTION.headingTop}
-                  <br />
-                  <span className="font-serif italic font-normal lowercase text-5xl md:text-6xl text-white/90">
-                    {ABOUT_SECTION.headingItalic}
-                  </span>
-                </h2>
-              </div>
-
-              <div className="space-y-4 text-sm md:text-[15px] text-white/65 leading-relaxed">
-                {ABOUT_SECTION.paragraphs.map((p, idx) => (
-                  <p key={idx}>{p}</p>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-x-8 gap-y-6 pt-4 border-t border-white/10">
-                {ABOUT_SECTION.metrics.map((m) => (
-                  <div key={m.label} className="space-y-1">
-                    <div className="font-display font-extrabold text-3xl md:text-4xl text-white">
-                      {m.value}
-                    </div>
-                    <div className="text-[10px] tracking-[0.22em] uppercase text-white/45">
-                      {m.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 02 — SKILLS */}
-        <section
-          id="skills"
-          className="relative max-w-7xl mx-auto px-6 md:px-12 py-28 overflow-hidden"
-        >
-          <div className="hidden lg:block absolute right-0 top-16 w-[40vw] h-[560px] opacity-20 pointer-events-none">
-            <EditorialPortrait
-              videoSrc={PERSONAL_INFO.portraitVideoPath}
-              movSrc={PERSONAL_INFO.portraitMovPath}
-              imageSrc={PERSONAL_INFO.portraitPath}
-              className="h-full w-full"
-              desktopOnly
-            />
-          </div>
-          <div className="relative z-10 space-y-4 mb-16">
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                02
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 space-y-3 text-center lg:text-left">
+              <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+                <JellyRim />
+                <FiBriefcase className="w-3.5 h-3.5" />
+                <span>About Me</span>
               </span>
-              <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                SKILLS
-              </span>
-            </div>
-            <h2 className="font-display font-extrabold uppercase text-5xl md:text-7xl leading-[0.88] tracking-tight">
-              TOOL
-              <br />
-              <span className="font-serif italic font-normal lowercase text-6xl md:text-7xl text-white/90">
-                kit
-              </span>
-              <span className="text-crimson">.</span>
-            </h2>
-          </div>
-
-          <div className="divide-y divide-white/10 border-t border-b border-white/10">
-            {SKILL_GROUPS.map((group) => (
-              <div
-                key={group.index}
-                className="group py-7 grid grid-cols-1 md:grid-cols-12 gap-5 items-center hover:bg-white/[0.02] transition-colors px-2"
+              <h2 className="font-display text-4xl sm:text-6xl leading-[0.98]">
+                {ABOUT_SECTION.headingTop}{' '}
+                <span>{ABOUT_SECTION.headingItalic}</span>
+              </h2>
+              <JellyStage
+                active={activeSection === 'about'}
+                stageRef={aboutStageRef}
+                theme={SECTION_THEMES.about}
+                label="Portfolio"
+                origin="about"
               >
-                <div className="md:col-span-5 flex items-baseline gap-4">
-                  <span className="text-xs font-mono text-crimson/80 group-hover:text-crimson">
-                    {group.index}
-                  </span>
-                  <h3 className="font-display font-bold text-xl md:text-2xl text-white tracking-tight">
-                    {group.category}
-                  </h3>
+                {renderJellyCopies('about')}
+              </JellyStage>
+            </div>
+
+            <div className="lg:col-span-7 jelly-surface jelly-rimmed rounded-3xl p-6 sm:p-8 space-y-4">
+              <JellyRim />
+              {ABOUT_SECTION.paragraphs.map((p, i) => (
+                <p key={i} className="text-base sm:text-lg font-medium leading-relaxed opacity-90">
+                  {p}
+                </p>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {ABOUT_SECTION.metrics.map((m) => (
+              <div
+                key={m.label}
+                onClick={() => triggerSquish(1.2)}
+                className="jelly-surface jelly-rimmed cursor-pointer rounded-3xl p-5 sm:p-6 text-center space-y-1"
+              >
+                <JellyRim />
+                <div className="font-display text-4xl sm:text-5xl text-white drop-shadow-sm">
+                  {m.value}
                 </div>
-                <div className="md:col-span-7 flex flex-wrap gap-2">
-                  {group.items.map((item) => (
-                    <span
-                      key={item}
-                      className="text-xs text-white/75 border border-white/15 bg-[#0f0f16]/80 px-3 py-1.5 hover:border-crimson/70 hover:text-white transition-colors"
-                    >
-                      {item}
-                    </span>
-                  ))}
+                <div className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em] opacity-80">
+                  {m.label}
                 </div>
               </div>
             ))}
           </div>
         </section>
 
-        {/* 03 — PROJECTS */}
+        {/* 3. #skills — INTERACTIVE ROLE & TECH STACK CAROUSEL */}
         <section
-          id="projects"
-          className="relative max-w-7xl mx-auto px-6 md:px-12 py-28 overflow-hidden"
+          id="skills"
+          className="min-h-[100dvh] flex flex-col justify-center max-w-6xl mx-auto px-5 sm:px-10 py-24"
         >
-          <div className="hidden lg:block absolute right-0 top-12 w-[40vw] h-[560px] opacity-20 pointer-events-none">
-            <EditorialPortrait
-              videoSrc={PERSONAL_INFO.aboutVideoPath}
-              movSrc={PERSONAL_INFO.aboutMovPath}
-              imageSrc={PERSONAL_INFO.aboutPosterPath}
-              className="h-full w-full"
-              desktopOnly
-            />
-          </div>
-          <div className="relative z-10 space-y-4 mb-16">
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                03
-              </span>
-              <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                PROJECTS
-              </span>
-            </div>
-            <h2 className="font-display font-extrabold uppercase text-5xl md:text-7xl leading-[0.88] tracking-tight">
-              SELECTED
-              <br />
-              <span className="font-serif italic font-normal lowercase text-6xl md:text-7xl text-white/90">
-                work
-              </span>
-              <span className="text-crimson">.</span>
+          <div className="text-center space-y-3 mb-8">
+            <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+              <JellyRim />
+              <ActiveSkillIcon className="w-3.5 h-3.5" />
+              <span>Technical Arsenal</span>
+            </span>
+            <h2 className="font-display text-4xl sm:text-6xl leading-tight">
+              Full-stack depth, end to end.
             </h2>
           </div>
 
-          <div className="divide-y divide-white/10 border-t border-b border-white/10">
-            {PROJECTS.map((project) => (
+          {/* Domain Quick Tabs with Jelly Icons */}
+          <div className="flex flex-wrap justify-center gap-2 mb-6">
+            {WHO_ROLES.map((r, i) => {
+              const Icon = SKILL_ICONS[i] || FiCpu;
+              return (
+                <button
+                  key={r.title}
+                  type="button"
+                  onClick={() => {
+                    triggerSquish(1 + i * 0.06);
+                    setSelectedSkill(null);
+                    setWhoIndex(i);
+                  }}
+                  aria-pressed={i === whoIndex}
+                  className={`jelly-rimmed px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold flex items-center gap-1.5 ${
+                    i === whoIndex ? 'jelly-dark' : 'jelly-pill'
+                  }`}
+                >
+                  <JellyRim tone={i === whoIndex ? 'dark' : 'clear'} />
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{r.title}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative flex items-center justify-between gap-3 sm:gap-5 my-2">
+            <button
+              type="button"
+              onClick={() => cycleWho(-1)}
+              aria-label="Previous skill domain"
+              className="jelly-pill jelly-rimmed w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shrink-0"
+            >
+              <JellyRim />
+              <FiChevronLeft className="w-6 h-6" />
+            </button>
+
+            <div className="text-center flex-1 min-w-0 space-y-5">
+              <div className="jelly-carousel">
+                <p role="status" className="jelly-role-name font-display">
+                  <span key={skillLabel}>{skillLabel}</span>
+                </p>
+                <div
+                  className="jelly-carousel-stage"
+                  data-jelly-copy-area="skills"
+                  onPointerDown={(event) => { swipeStart.current = event.clientX; }}
+                  onPointerCancel={() => { swipeStart.current = null; }}
+                  onPointerUp={(event) => {
+                    const start = swipeStart.current;
+                    swipeStart.current = null;
+                    if (start === null || event.target.closest('button, [data-jelly-drag]')) return;
+                    const distance = event.clientX - start;
+                    if (Math.abs(distance) > 40) cycleWho(distance < 0 ? 1 : -1);
+                  }}
+                >
+                  <div ref={skillsStageRef} className="jelly-carousel-main" role="img" aria-label={`${skillLabel} jelly. Drag to split off a copy.`} {...jellyDragProps(skillLabel, skillTheme)}>
+                    <span
+                      className="jelly-fallback"
+                      data-shape={skillTheme.shape}
+                      style={{ '--jelly-fill': skillTheme.jellyColor, '--jelly-rim': skillTheme.rimColor }}
+                    />
+                  </div>
+                  {WHO_ROLES.map((role, index) => {
+                    const distance = (index - whoIndex + WHO_ROLES.length) % WHO_ROLES.length;
+                    const side = distance === 1 ? 1 : distance === WHO_ROLES.length - 1 ? -1 : 0;
+                    return (
+                      <div key={role.title} className="jelly-carousel-neighbor" data-side={side} aria-hidden={!side}>
+                        <button
+                          type="button"
+                          className="jelly-neighbor-model"
+                          tabIndex={side ? 0 : -1}
+                          aria-label={`Show ${role.title}`}
+                          {...jellyDragProps(role.title, role)}
+                          onClick={() => cycleWho(side)}
+                        >
+                          <JellyPreview theme={role} />
+                          <span className="jelly-fragment-label">{role.title}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {renderJellyCopies('skills')}
+                </div>
+              </div>
+
+              <div className="jelly-surface jelly-rimmed rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto space-y-5">
+                <JellyRim />
+                <p className="text-base sm:text-lg font-semibold leading-relaxed">
+                  {skillGroup.description}
+                </p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {skillGroup.items.map((skill) => (
+                    <button
+                      type="button"
+                      key={skill}
+                      aria-pressed={selectedSkill === skill}
+                      onClick={() => setSelectedSkill(skill)}
+                      className={`jelly-rimmed px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-bold ${selectedSkill === skill ? 'jelly-dark' : 'jelly-pill'}`}
+                    >
+                      <JellyRim tone={selectedSkill === skill ? 'dark' : 'clear'} />
+                      {skill}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => cycleWho(1)}
+              aria-label="Next skill domain"
+              className="jelly-pill jelly-rimmed w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shrink-0"
+            >
+              <JellyRim />
+              <FiChevronRight className="w-6 h-6" />
+            </button>
+          </div>
+        </section>
+
+        {/* 4. #experience — CAREER TIMELINE */}
+        <section
+          id="experience"
+          className="max-w-6xl mx-auto px-5 sm:px-10 py-24 space-y-14"
+        >
+          <div className="text-center space-y-3">
+            <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+              <JellyRim />
+              <FiBriefcase className="w-3.5 h-3.5" />
+              <span>Work Experience</span>
+            </span>
+            <h2 className="font-display text-4xl sm:text-6xl leading-tight">
+              5+ years in production.
+            </h2>
+          </div>
+
+          <div className="space-y-14 lg:space-y-24">
+            {TIMELINE_BEATS.map((beat, index) => (
+              <div
+                key={beat.index}
+                data-career-beat={index}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center min-h-[68dvh]"
+              >
+                <div className={`lg:col-span-4 text-center ${index % 2 ? 'lg:order-last' : ''}`}>
+                  <div className="font-display text-5xl sm:text-6xl leading-none">
+                    {beat.shortTime}
+                  </div>
+                  <p className="mt-2 text-xs font-bold uppercase tracking-[0.18em] opacity-75">
+                    {beat.period}
+                  </p>
+                  <JellyStage
+                    active={activeSection === 'experience' && careerIndex === index}
+                    stageRef={careerIndex === index ? careerStageRef : undefined}
+                    theme={beat}
+                    label={beat.role}
+                    origin={`career-${index}`}
+                  >
+                    {renderJellyCopies(`career-${index}`)}
+                  </JellyStage>
+                </div>
+
+                <div className="lg:col-span-8 jelly-surface jelly-rimmed rounded-3xl p-6 sm:p-8 space-y-4">
+                  <JellyRim />
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-display text-2xl sm:text-3xl">{beat.role}</h3>
+                    <span className="jelly-pill jelly-rimmed px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold">
+                      <JellyRim />
+                      {beat.company}
+                    </span>
+                  </div>
+                  <ul className="space-y-2.5 text-sm sm:text-base font-medium opacity-90">
+                    {beat.highlights.map((item, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span className="jelly-dot w-2.5 h-2.5 rounded-full bg-[#ff7a2f] mt-2 shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 5. #projects — FEATURED PROJECTS + JELLY SPLIT */}
+        <section
+          id="projects"
+          className="min-h-[100dvh] max-w-6xl mx-auto px-5 sm:px-10 py-24 flex flex-col justify-center"
+        >
+          <div className="text-center space-y-3 mb-12">
+            <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+              <JellyRim />
+              <FiLayers className="w-3.5 h-3.5" />
+              <span>Selected Work</span>
+            </span>
+            <h2 className="font-display text-4xl sm:text-6xl leading-tight">
+              Systems &amp; shipped projects.
+            </h2>
+            <JellyStage active={activeSection === 'projects'} stageRef={projectsStageRef} theme={projectTheme} label="Project Team" origin="projects">
+              {renderJellyCopies('projects')}
+            </JellyStage>
+          </div>
+
+          {/* Interactive Jelly Split Process */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+            {SPLIT_STEPS.map((s, idx) => {
+              const active = splitStepIdx === idx;
+              return (
+                <button
+                  key={s.step}
+                  type="button"
+                  onClick={() => {
+                    triggerSquish(1 + idx * 0.12);
+                    setSplitStepIdx(idx);
+                  }}
+                  className={`text-left jelly-surface jelly-rimmed rounded-3xl p-5 ${
+                    active ? 'ring-2 ring-[#0a2e4d]/40' : 'opacity-80 hover:opacity-100'
+                  }`}
+                >
+                  <JellyRim />
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <span className="jelly-dark w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center">
+                      {s.step}
+                    </span>
+                    <h3 className="font-display text-lg sm:text-xl">{s.title}</h3>
+                  </div>
+                  <p className="text-sm font-medium opacity-85">{s.detail}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Projects Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {PROJECTS.map((proj) => (
               <a
-                key={project.index}
-                href={project.url}
+                key={proj.name}
+                href={proj.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group block py-8 px-4 md:px-6 transition-all duration-300 hover:bg-[#9f1239]/85"
+                onClick={() => triggerSquish(1.15)}
+                className="group jelly-surface jelly-rimmed rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-5"
               >
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-                  <div className="md:col-span-6 space-y-2">
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-mono text-crimson group-hover:text-white/80">
-                        {project.index}
-                      </span>
-                      <span className="text-[10px] tracking-[0.22em] uppercase text-white/45 group-hover:text-white/80">
-                        {project.meta}
-                      </span>
-                    </div>
-                    <h3 className="font-display font-extrabold text-2xl md:text-3xl text-white tracking-tight">
-                      {project.name}
-                    </h3>
-                    <p className="text-xs md:text-sm text-white/60 group-hover:text-white/90 leading-relaxed max-w-xl">
-                      {project.description}
-                    </p>
-                  </div>
-
-                  <div className="md:col-span-5 flex flex-wrap gap-1.5">
-                    {project.technologies.map((tech) => (
-                      <span
-                        key={tech}
-                        className="text-[11px] text-white/75 border border-white/15 group-hover:border-white/35 px-2.5 py-1 bg-black/20"
-                      >
-                        {tech}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="md:col-span-1 flex md:justify-end">
-                    <span className="w-10 h-10 rounded-full border border-white/20 group-hover:border-white group-hover:bg-white group-hover:text-[#09090d] flex items-center justify-center transition-all">
+                <JellyRim />
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-[0.18em] opacity-70">
+                      {proj.index} · {proj.meta}
+                    </span>
+                    <span className="jelly-pill jelly-rimmed w-9 h-9 rounded-full flex items-center justify-center">
+                      <JellyRim />
                       <FiArrowUpRight className="w-4 h-4" />
                     </span>
                   </div>
+                  <h3 className="font-display text-2xl sm:text-3xl">{proj.name}</h3>
+                  <p className="text-sm sm:text-base font-medium opacity-85 leading-relaxed">
+                    {proj.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {proj.technologies.map((tech) => (
+                    <span
+                      key={tech}
+                      className="jelly-pill jelly-rimmed px-3 py-1 rounded-full text-xs font-bold"
+                    >
+                      <JellyRim />
+                      {tech}
+                    </span>
+                  ))}
                 </div>
               </a>
             ))}
           </div>
         </section>
 
-        {/* 04 — EXPERIENCE */}
+        {/* 6. #credentials — CERTIFICATIONS, EDUCATION & FAQ */}
         <section
-          id="experience"
-          className="max-w-7xl mx-auto px-6 md:px-12 py-28"
+          id="credentials"
+          className="max-w-6xl mx-auto px-5 sm:px-10 py-24 space-y-14"
         >
-          <div className="space-y-4 mb-16">
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                04
-              </span>
-              <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                EXPERIENCE
-              </span>
-            </div>
-            <h2 className="font-display font-extrabold uppercase text-5xl md:text-7xl leading-[0.88] tracking-tight">
-              CAREER
-              <br />
-              <span className="font-serif italic font-normal lowercase text-6xl md:text-7xl text-white/90">
-                journey
-              </span>
-              <span className="text-crimson">.</span>
+          <div className="text-center space-y-3">
+            <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+              <JellyRim />
+              <FiAward className="w-3.5 h-3.5" />
+              <span>Credentials &amp; Education</span>
+            </span>
+            <h2 className="font-display text-4xl sm:text-6xl leading-tight">
+              Verified &amp; grounded.
             </h2>
+            <JellyStage active={activeSection === 'credentials'} stageRef={credentialsStageRef} theme={SECTION_THEMES.credentials} label="Credentials" origin="credentials">
+              {renderJellyCopies('credentials')}
+            </JellyStage>
           </div>
 
-          <div className="divide-y divide-white/10 border-t border-b border-white/10">
-            {EXPERIENCES.map((exp) => (
-              <div
-                key={exp.index}
-                className="py-10 grid grid-cols-1 lg:grid-cols-12 gap-6"
-              >
-                <div className="lg:col-span-5 space-y-2">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-crimson">{exp.index}</span>
-                    <span className="text-[10px] tracking-[0.22em] uppercase text-white/45">
-                      {exp.period}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Certifications + Education */}
+            <div className="lg:col-span-6 space-y-4">
+              {CERTIFICATIONS.map((cert) => (
+                <a
+                  key={cert.name}
+                  href={cert.credentialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => triggerSquish(1.2)}
+                  className="jelly-surface jelly-rimmed rounded-3xl p-6 flex items-center justify-between gap-4"
+                >
+                  <JellyRim />
+                  <div className="flex items-center gap-3.5">
+                    <span
+                      className="jelly-icon-orb w-10 h-10 text-white shrink-0"
+                      style={{ backgroundColor: activeJellyColor }}
+                    >
+                      <FiAward className="w-5 h-5" />
+                    </span>
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-bold uppercase tracking-[0.16em] opacity-70">
+                        {cert.issuer}
+                      </span>
+                      <h3 className="font-display text-xl sm:text-2xl">{cert.name}</h3>
+                    </div>
+                  </div>
+                  <span className="jelly-pill jelly-rimmed w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                    <JellyRim />
+                    <FiArrowUpRight className="w-4 h-4" />
+                  </span>
+                </a>
+              ))}
+
+              <div className="jelly-surface jelly-rimmed rounded-3xl p-6 space-y-4">
+                <JellyRim />
+                <h3 className="font-display text-2xl">Education</h3>
+                {EDUCATION.map((ed) => (
+                  <div key={ed.degree} className="flex flex-wrap items-baseline justify-between gap-2 border-t border-black/10 pt-3 first:border-t-0 first:pt-0">
+                    <div>
+                      <p className="font-bold text-sm sm:text-base">{ed.degree}</p>
+                      <p className="text-xs sm:text-sm opacity-80">{ed.institution} · {ed.period}</p>
+                    </div>
+                    <span className="jelly-pill jelly-rimmed px-3 py-1 rounded-full text-xs font-bold">
+                      <JellyRim />
+                      {ed.score}
                     </span>
                   </div>
-                  <h3 className="font-display font-bold text-2xl text-white tracking-tight">
-                    {exp.role}
-                  </h3>
-                  <div className="text-sm text-crimson/90 font-medium">
-                    {exp.company}
-                  </div>
-                </div>
-
-                <ul className="lg:col-span-7 space-y-2.5 text-sm text-white/65 leading-relaxed">
-                  {exp.highlights.map((h, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <span className="mt-2 w-1.5 h-1.5 rounded-full bg-crimson shrink-0" />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 05 — EDUCATION & CERTIFICATIONS */}
-        <section
-          id="education"
-          className="max-w-7xl mx-auto px-6 md:px-12 py-28"
-        >
-          <div className="space-y-4 mb-16">
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                05
-              </span>
-              <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                EDUCATION &amp; CERTIFICATIONS
-              </span>
             </div>
-            <h2 className="font-display font-extrabold uppercase text-5xl md:text-7xl leading-[0.88] tracking-tight">
-              ACADEMICS
-              <br />
-              <span className="font-serif italic font-normal lowercase text-6xl md:text-7xl text-white/90">
-                &amp; credentials
-              </span>
-              <span className="text-crimson">.</span>
-            </h2>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 border-t border-white/10 pt-12">
-            {EDUCATION.map((edu) => (
-              <div
-                key={edu.index}
-                className="border border-white/10 bg-[#0f0f16]/75 p-6 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-crimson">{edu.index}</span>
-                  <span className="text-[10px] tracking-[0.2em] uppercase text-white/45">
-                    {edu.period}
-                  </span>
-                </div>
-                <h3 className="font-display font-bold text-lg text-white leading-snug">
-                  {edu.degree}
-                </h3>
-                <p className="text-xs text-white/60">{edu.institution}</p>
-                <div className="pt-2 text-sm font-semibold text-white">
-                  {edu.score}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Certifications */}
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
-            {CERTIFICATIONS.map((cert) => (
-              <a
-                key={cert.index}
-                href={cert.credentialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center justify-between gap-4 border border-white/15 bg-[#0f0f16]/80 p-6 hover:border-crimson transition-colors"
-              >
-                <div className="space-y-1">
-                  <div className="text-[10px] tracking-[0.22em] uppercase text-crimson font-semibold">
-                    {cert.issuer} · VERIFIED CREDENTIAL
+            {/* Right: Quick FAQ */}
+            <div className="lg:col-span-6 space-y-3">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="jelly-surface jelly-rimmed rounded-3xl">
+                    <JellyRim />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerSquish(isOpen ? 0.9 : 1.15);
+                        setOpenFaq(isOpen ? -1 : idx);
+                      }}
+                      className="jelly-rimmed rounded-3xl w-full px-6 py-4 flex items-center justify-between gap-4 text-left font-bold text-base sm:text-lg"
+                    >
+                      <JellyRim tone="soft" />
+                      <span>{item.q}</span>
+                      <span className="jelly-pill w-8 h-8 rounded-full flex items-center justify-center shrink-0">
+                        {isOpen ? <FiMinus className="w-4 h-4" /> : <FiPlus className="w-4 h-4" />}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="px-6 pb-5 text-sm sm:text-base font-medium opacity-90 leading-relaxed">
+                        {item.a}
+                      </div>
+                    )}
                   </div>
-                  <div className="font-display font-bold text-base md:text-lg text-white">
-                    {cert.name}
-                  </div>
-                </div>
-                <FiArrowUpRight className="w-5 h-5 text-white/50 group-hover:text-crimson shrink-0 transition-colors" />
-              </a>
-            ))}
+                );
+              })}
+            </div>
           </div>
         </section>
 
-        {/* 06 — CONTACT */}
+        {/* 7. #contact — FINAL CTA & FOOTER */}
         <section
           id="contact"
-          className="relative max-w-7xl mx-auto px-6 md:px-12 pt-28 pb-16 overflow-hidden"
+          className="min-h-[100dvh] max-w-5xl mx-auto px-5 sm:px-10 pt-24 pb-12 flex flex-col justify-between text-center"
         >
-          <div className="hidden lg:block absolute right-0 top-10 w-[38vw] h-[520px] opacity-30 pointer-events-none">
-            <EditorialPortrait
-              videoSrc={PERSONAL_INFO.portraitVideoPath}
-              movSrc={PERSONAL_INFO.portraitMovPath}
-              imageSrc={PERSONAL_INFO.portraitPath}
-              className="h-full w-full"
-              desktopOnly
-            />
-          </div>
-
-          <div className="relative z-10 space-y-6 mb-16">
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] font-semibold tracking-[0.24em] text-crimson">
-                06
-              </span>
-              <span className="text-[11px] tracking-[0.24em] uppercase text-white/50">
-                CONTACT
-              </span>
-            </div>
-            <h2 className="font-display font-extrabold uppercase text-4xl md:text-6xl xl:text-7xl leading-[0.88] tracking-tight">
-              HAVE AN IDEA?
-              <br />
-              <span className="font-serif italic font-normal lowercase text-4xl md:text-6xl text-white/90">
-                Let&apos;s build something
-              </span>
-              <br />
-              MEANINGFUL
-              <span className="text-crimson">.</span>
+          <div className="space-y-4">
+            <span className="jelly-pill jelly-rimmed inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-[0.18em]">
+              <JellyRim />
+              <FiMail className="w-3.5 h-3.5" />
+              <span>Get In Touch</span>
+            </span>
+            <h2 className="font-display text-4xl sm:text-6xl leading-tight">
+              Let&apos;s build together.
             </h2>
+            <p className="text-base sm:text-lg font-medium opacity-85 max-w-lg mx-auto">
+              Need a Java Spring Boot architect, React/Flutter builder, or GenAI agent engineer? Reach out directly.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end border-t border-white/10 pt-12">
-            <div className="lg:col-span-7 space-y-5">
-              <div className="text-[10px] tracking-[0.24em] uppercase text-white/45">
-                WRITE TO ME
-              </div>
-              <a
-                href={`mailto:${SOCIAL_LINKS.email}`}
-                className="block font-display font-bold text-2xl md:text-4xl text-white hover:text-crimson transition-colors break-all"
-              >
-                {SOCIAL_LINKS.email}
-              </a>
+          <div className="my-10 space-y-6">
+            <div className="font-display text-[18vw] sm:text-[10rem] leading-none text-white/95 select-none pointer-events-none">
+              Souvik
+            </div>
+            <JellyStage active={activeSection === 'contact'} stageRef={contactStageRef} theme={SECTION_THEMES.contact} label="Contact" origin="contact">
+              {renderJellyCopies('contact')}
+            </JellyStage>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+            {/* Masked Email Copy Pill */}
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={copyEmail}
+                className="jelly-pill jelly-rimmed px-5 py-2.5 rounded-full text-sm sm:text-base font-bold flex items-center gap-2.5"
+              >
+                <JellyRim />
+                <FiMail className="w-4 h-4" />
+                <span>{maskEmail(SOCIAL_LINKS.email)}</span>
+                {copied ? <FiCheck className="w-4 h-4" /> : <FiCopy className="w-4 h-4" />}
+                <span className="text-xs opacity-75">{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+
+            <div className="flex justify-center">
+              <div className="jelly-dark jelly-rimmed flex flex-wrap sm:flex-nowrap items-center justify-center gap-2 pl-4 pr-1.5 py-1.5 rounded-full max-w-full">
+                <JellyRim tone="dark" />
+                <span className="text-xs sm:text-sm font-semibold text-white/80 whitespace-nowrap">
+                  Let&apos;s build a
+                </span>
+                <input
+                  id="project-goal-input"
+                  name="projectGoal"
+                  type="text"
+                  value={projectGoal}
+                  onChange={(e) => setProjectGoal(e.target.value)}
+                  placeholder="GenAI copilot"
+                  aria-label="Project idea"
+                  className="bg-white/15 text-white placeholder-white/45 text-base sm:text-sm font-semibold px-3 py-1 rounded-full w-40 sm:w-48 focus:outline-none focus:ring-2 focus:ring-white/45"
+                />
                 <a
-                  href={`mailto:${SOCIAL_LINKS.email}`}
-                  className="inline-flex items-center gap-2.5 bg-white text-[#09090d] font-semibold text-xs tracking-[0.18em] uppercase px-6 py-3.5 hover:bg-crimson hover:text-white transition-colors"
+                  href={buildMailto()}
+                  onClick={() => triggerSquish(1.3)}
+                  className="jelly-white jelly-rimmed px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap"
                 >
-                  <FiMail className="w-4 h-4" />
-                  EMAIL ME
+                  <JellyRim tone="light" />
+                  Email Souvik
                 </a>
-                <button
-                  onClick={copyEmail}
-                  className="inline-flex items-center gap-2.5 border border-white/20 text-white/85 text-xs tracking-[0.18em] uppercase px-6 py-3.5 hover:border-crimson transition-colors"
-                >
-                  {copied ? (
-                    <>
-                      <FiCheck className="w-4 h-4 text-emerald-400" />
-                      COPIED
-                    </>
-                  ) : (
-                    <>
-                      <FiCopy className="w-4 h-4" />
-                      COPY ADDRESS
-                    </>
-                  )}
-                </button>
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-3">
-              <a
-                href={SOCIAL_LINKS.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center justify-between border-b border-white/10 py-3 hover:border-crimson transition-colors"
-              >
-                <span className="flex items-center gap-3 text-sm text-white/80 group-hover:text-white">
-                  <FaLinkedinIn className="w-4 h-4 text-crimson" />
-                  LinkedIn
-                </span>
-                <FiArrowUpRight className="w-4 h-4 text-white/40 group-hover:text-crimson" />
-              </a>
-
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <a
                 href={SOCIAL_LINKS.github}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between border-b border-white/10 py-3 hover:border-crimson transition-colors"
+                className="jelly-pill jelly-rimmed px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2"
               >
-                <span className="flex items-center gap-3 text-sm text-white/80 group-hover:text-white">
-                  <FaGithub className="w-4 h-4 text-crimson" />
-                  GitHub
-                </span>
-                <FiArrowUpRight className="w-4 h-4 text-white/40 group-hover:text-crimson" />
+                <JellyRim />
+                <FaGithub className="w-4 h-4" />
+                <span>GitHub</span>
               </a>
-
+              <a
+                href={SOCIAL_LINKS.linkedin}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="jelly-pill jelly-rimmed px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2"
+              >
+                <JellyRim />
+                <FaLinkedinIn className="w-4 h-4" />
+                <span>LinkedIn</span>
+              </a>
               <a
                 href={PERSONAL_INFO.resumeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center justify-between border-b border-white/10 py-3 hover:border-crimson transition-colors"
+                className="jelly-pill jelly-rimmed px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2"
               >
-                <span className="flex items-center gap-3 text-sm text-white/80 group-hover:text-white">
-                  <FiFileText className="w-4 h-4 text-crimson" />
-                  Resume (PDF)
-                </span>
-                <FiArrowUpRight className="w-4 h-4 text-white/40 group-hover:text-crimson" />
+                <JellyRim />
+                <FiFileText className="w-4 h-4" />
+                <span>Resume</span>
               </a>
             </div>
           </div>
 
-          <footer className="mt-20 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] tracking-[0.22em] uppercase text-white/40">
-            <span>© {new Date().getFullYear()} {PERSONAL_INFO.name} · DESIGNED &amp; BUILT IN REACT</span>
-            <span>{PERSONAL_INFO.location} · {SOCIAL_LINKS.phone}</span>
+          <footer className="pt-8 border-t border-black/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm font-semibold opacity-80">
+            <div className="flex flex-wrap justify-center gap-4">
+              <button type="button" onClick={() => scrollTo('be')} className="jelly-rimmed rounded-full px-2 py-1">
+                <JellyRim tone="soft" />
+                Top
+              </button>
+              <button type="button" onClick={() => scrollTo('about')} className="jelly-rimmed rounded-full px-2 py-1">
+                <JellyRim tone="soft" />
+                About
+              </button>
+              <button type="button" onClick={() => scrollTo('skills')} className="jelly-rimmed rounded-full px-2 py-1">
+                <JellyRim tone="soft" />
+                Skills
+              </button>
+              <button type="button" onClick={() => scrollTo('experience')} className="jelly-rimmed rounded-full px-2 py-1">
+                <JellyRim tone="soft" />
+                Experience
+              </button>
+              <button type="button" onClick={() => scrollTo('projects')} className="jelly-rimmed rounded-full px-2 py-1">
+                <JellyRim tone="soft" />
+                Projects
+              </button>
+            </div>
+            <div>© {new Date().getFullYear()} {PERSONAL_INFO.name}. All rights reserved.</div>
           </footer>
         </section>
       </main>
