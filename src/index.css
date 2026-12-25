@@ -5,37 +5,692 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #09090d;
-    color: #f4f4f6;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    background-color: #09090d;
-    color: #f4f4f6;
-    overflow-x: hidden;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: #cb976f;
+    color: #351c13;
+    touch-action: manipulation;
   }
 }
 
-/* Portrait edge feathering so it melts into obsidian canvas */
-.portrait-mask {
-  -webkit-mask-image: radial-gradient(ellipse 78% 82% at 52% 45%, #000 52%, transparent 98%);
-  mask-image: radial-gradient(ellipse 78% 82% at 52% 45%, #000 52%, transparent 98%);
+.jelly-role-name {
+  min-height: 1.16em;
+  padding-block: 0.04em 0.1em;
+  font-size: clamp(1.95rem, 4vw, 4.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.jelly-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 25rem);
+  height: clamp(14rem, 27vw, 20rem);
+  margin-inline: auto;
+  border-radius: 2rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.jelly-stage[data-dragging] { cursor: grabbing; }
+
+[data-jelly-drag] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+[data-jelly-drag][data-dragging] { cursor: grabbing; }
+
+.jelly-stage:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.jelly-fallback {
+  position: relative;
+  width: min(58%, 10rem);
+  aspect-ratio: 1;
+  border-radius: 47% 53% 43% 57% / 46% 50% 50% 54%;
+  background:
+    radial-gradient(ellipse at 70% 18%, #fff9 0%, transparent 28%),
+    radial-gradient(ellipse at 34% 77%, var(--jelly-rim) 0%, transparent 36%),
+    var(--jelly-fill);
+  box-shadow: inset 5px 7px 13px #fff7, inset -5px -8px 15px #351c1340, 0 12px 22px #351c1326;
+  transform: translate(var(--pull-x, 0), var(--pull-y, 0)) scale(var(--stretch-x, 1), var(--stretch-y, 1));
+  transition: border-radius 0.6s ease, aspect-ratio 0.6s ease, background-color 0.6s ease;
+  pointer-events: none;
+}
+
+.jelly-fallback[data-shape="1"] { border-radius: 50% 42% 52% 41%; }
+.jelly-fallback[data-shape="2"] { border-radius: 46% / 23%; }
+.jelly-fallback[data-shape="3"] { border-radius: 27%; aspect-ratio: 1.35; }
+
+.jelly-fallback::before {
+  content: '';
+  position: absolute;
+  inset: 37% 24%;
+  background:
+    radial-gradient(circle at 22% 35%, #fff 0 4%, transparent 5%),
+    radial-gradient(circle at 75% 35%, #fff 0 4%, transparent 5%),
+    radial-gradient(circle at 26% 46%, #211511 0 19%, transparent 20%),
+    radial-gradient(circle at 79% 46%, #211511 0 19%, transparent 20%);
+}
+
+.jelly-fallback::after {
+  content: '';
+  position: absolute;
+  top: 34%;
+  right: -14%;
+  width: 13%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, var(--jelly-rim), var(--jelly-fill) 70%);
+}
+
+/* 3D Gummy Jelly Card (tinted translucent jelly, not frosted white) */
+.jelly-surface {
+  position: relative;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 247, 237, 0.24) 0%,
+    rgba(255, 248, 240, 0.06) 51%,
+    rgba(255, 246, 235, 0.23) 100%
+  );
+  backdrop-filter: blur(5px) saturate(118%);
+  -webkit-backdrop-filter: blur(5px) saturate(118%);
+  border: 2px solid rgba(255, 243, 231, 0.58);
+  box-shadow:
+    0 20px 42px -12px rgba(0, 0, 0, 0.2),
+    inset 0 2px 0 rgba(255, 249, 240, 0.75),
+    inset 0 0 0 4px rgba(255, 249, 240, 0.17),
+    inset 0 -8px 16px rgba(0, 0, 0, 0.11);
+  transform: translateZ(0);
+  transition:
+    transform 0.44s cubic-bezier(0.19, 0.75, 0.25, 1),
+    box-shadow 0.35s ease;
+}
+
+.jelly-surface::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 20px;
+  width: 38px;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 249, 240, 0.82);
+  box-shadow: 46px 0 0 -1px rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+}
+
+/* 3D Gummy Jelly Pill / Button / Nav Bar */
+.jelly-pill {
+  position: relative;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 240, 225, 0.39) 0%,
+    rgba(255, 255, 255, 0.18) 55%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  backdrop-filter: blur(5px) saturate(118%);
+  -webkit-backdrop-filter: blur(5px) saturate(118%);
+  border: 2px solid rgba(255, 243, 231, 0.64);
+  box-shadow:
+    0 12px 28px -6px rgba(0, 0, 0, 0.16),
+    inset 0 4px 8px rgba(255, 245, 235, 0.66),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.1);
+  transform: translateZ(0);
+  transition:
+    transform 0.44s cubic-bezier(0.19, 0.75, 0.25, 1),
+    box-shadow 0.3s ease;
+}
+
+.jelly-pill::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 14px;
+  width: 20px;
+  height: 3.5px;
+  border-radius: 9999px;
+  background: rgba(255, 249, 240, 0.82);
+  pointer-events: none;
+}
+
+/* Bright White Glossy Jelly Button (for inside dark bars) */
+.jelly-white {
+  position: relative;
+  background: linear-gradient(165deg, #ffffff 0%, #f3ece7 100%);
+  color: #1c130f;
+  border: 1.5px solid #ffffff;
+  box-shadow:
+    0 6px 16px -4px rgba(0, 0, 0, 0.25),
+    inset 0 2px 4px rgba(255, 255, 255, 1),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.08);
+  transform: translateZ(0);
+  transition:
+    transform 0.44s cubic-bezier(0.19, 0.75, 0.25, 1),
+    box-shadow 0.3s ease;
+}
+
+.jelly-white::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 12px;
+  width: 16px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(255, 249, 240, 0.82);
+  pointer-events: none;
+}
+
+/* Dark Glossy Jelly CTA Button & Bar */
+.jelly-dark {
+  position: relative;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--jelly-ink, #351c13) 85%, #bf926d),
+    color-mix(in srgb, var(--jelly-ink, #351c13) 78%, #100907) 53%,
+    color-mix(in srgb, var(--jelly-ink, #351c13) 83%, #8c6947)
+  );
+  color: #ffffff;
+  border: 1.5px solid color-mix(in srgb, var(--jelly-ink, #351c13) 45%, #e6bf91);
+  box-shadow:
+    0 12px 28px -6px rgba(0, 0, 0, 0.32),
+    inset 0 3px 6px rgba(255, 255, 255, 0.32),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.45);
+  transform: translateZ(0);
+  transition:
+    transform 0.44s cubic-bezier(0.19, 0.75, 0.25, 1),
+    box-shadow 0.3s ease;
+}
+
+.jelly-dark::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  width: 22px;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+
+/* Glossy 3D Jelly Icon Orb */
+.jelly-icon-orb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 243, 231, 0.58);
+  box-shadow:
+    0 8px 18px -4px rgba(0, 0, 0, 0.2),
+    inset 0 3px 6px rgba(255, 255, 255, 0.85),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.18);
+  transform: translateZ(0);
+}
+
+.jelly-icon-orb::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 22%;
+  width: 34%;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  pointer-events: none;
+}
+
+.jelly-dot {
+  position: relative;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.15),
+    inset 0 2px 4px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.jelly-dot::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 5px;
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  transform: rotate(-25deg);
+}
+
+/* Reflections sit at the front and back of each glass surface. */
+:is(.jelly-surface, .jelly-pill, .jelly-dark, .jelly-white)::before {
+  transform-origin: left center;
+  transition: transform 0.44s ease-out, opacity 0.44s ease-out;
+}
+
+:is(.jelly-surface, .jelly-pill, .jelly-dark, .jelly-white)::after {
+  content: '';
+  position: absolute;
+  inset: auto 23% 3px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #fff8 35% 65%, transparent);
+  opacity: 0.55;
+  pointer-events: none;
+  transition: transform 0.44s ease-out, opacity 0.44s ease-out;
+}
+
+.jelly-rimmed {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000);
+  transform: none;
+}
+
+.jelly-rimmed::before,
+.jelly-rimmed::after {
+  display: none;
+}
+
+.jelly-rimmed:is(.space-y-1, .space-y-4, .space-y-5) > .jelly-rim + * {
+  margin-top: 0;
+}
+
+.jelly-rim {
+  position: absolute;
+  inset: -11px;
+  width: calc(100% + 22px);
+  height: calc(100% + 22px);
+  z-index: -1;
+  pointer-events: none;
+  overflow: visible;
+  --rim-edge: #fff0d5b8;
+  --rim-inner: #fff5e644;
+  --rim-gleam: #fffdf3e6;
+  --rim-reflection: #fff5dfa8;
+  --rim-top: #fff4de60;
+  --rim-middle: #fff3e01e;
+  --rim-bottom: #fff1d54c;
+}
+
+.jelly-rim-dark {
+  --rim-edge: color-mix(in srgb, var(--jelly-ink, #351c13) 51%, #e8bd8f);
+  --rim-inner: #fff0d124;
+  --rim-gleam: #fff4dc82;
+  --rim-reflection: #f7cb7c65;
+  --rim-top: color-mix(in srgb, var(--jelly-ink, #351c13) 81%, #ad8867);
+  --rim-middle: color-mix(in srgb, var(--jelly-ink, #351c13) 74%, #110c0a);
+  --rim-bottom: color-mix(in srgb, var(--jelly-ink, #351c13) 79%, #9d7447);
+}
+
+.jelly-rim-light {
+  --rim-edge: #fff8ee;
+  --rim-inner: #fff9f0b0;
+  --rim-gleam: #fff;
+  --rim-reflection: #c5a88b66;
+  --rim-top: #fffdf7;
+  --rim-middle: #f9efe3;
+  --rim-bottom: #fff7e9;
+}
+
+.jelly-rim-soft {
+  --rim-edge: #fff0d566;
+  --rim-inner: #fff5e633;
+  --rim-gleam: #fffdf38a;
+  --rim-reflection: #fff5df66;
+  --rim-top: #fff4df35;
+  --rim-middle: #fff3df10;
+  --rim-bottom: #fff1d52c;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.jelly-rimmed:is(:hover, :focus-visible) > .jelly-rim-soft { opacity: 1; }
+
+.jelly-rim stop {
+  stop-color: var(--rim-base);
+  transition: stop-color 0.23s ease-out;
+}
+
+.jelly-rimmed:is(:hover, :focus-visible) > .jelly-rim > defs stop {
+  stop-color: color-mix(in srgb, var(--rim-base) 88%, #fff6e5);
+}
+
+.jelly-rim-top { --rim-base: var(--rim-top); }
+.jelly-rim-middle { --rim-base: var(--rim-middle); }
+.jelly-rim-bottom { --rim-base: var(--rim-bottom); }
+
+.jelly-rim-outline { stroke: var(--rim-edge); stroke-width: 1.5; }
+.jelly-rim-inner { stroke: var(--rim-inner); stroke-width: 1.5; }
+
+.jelly-rim-inner,
+.jelly-rim-gleam,
+.jelly-rim-reflection {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.jelly-rim-gleam { stroke: var(--rim-gleam); stroke-width: 3.3; }
+.jelly-rim-reflection { stroke: var(--rim-reflection); stroke-width: 2.5; }
+
+.jelly-nav-link {
+  position: relative;
+  display: inline-block;
+}
+
+.jelly-nav-highlight {
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jelly-page, #cb976f) 88%, var(--jelly-ink, #351c13));
+  box-shadow: inset 0 1px 0 #fff4dc50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-out;
+}
+
+.jelly-nav[data-highlight="true"] .jelly-nav-highlight {
+  opacity: 0.8;
+  transition: opacity 0.2s ease-out, left 0.34s ease-out, top 0.34s ease-out,
+    width 0.34s ease-out, height 0.34s ease-out;
+}
+
+.jelly-nav[data-highlight="false"] .jelly-nav-link[aria-current="location"] {
+  background: #fff4dc65;
+}
+
+.jelly-swap-button { transition: transform 0.44s ease-out; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    :is(.jelly-pill, .jelly-dark, .jelly-white):not(.jelly-rimmed):hover,
+    .jelly-swap-button:hover {
+      transform: scale(1.05, 0.95);
+    }
+
+    :is(.jelly-pill, .jelly-dark, .jelly-white):not(.jelly-rimmed):hover::before {
+      transform: scaleX(1.11);
+      opacity: 1;
+    }
+
+    :is(.jelly-pill, .jelly-dark, .jelly-white):not(.jelly-rimmed):hover::after {
+      transform: scaleX(1.1);
+      opacity: 0.9;
+    }
+  }
+
+  :is(.jelly-pill, .jelly-dark, .jelly-white):not(.jelly-rimmed):active,
+  .jelly-swap-button:active {
+    transform: scale(1.036, 0.93);
+    transition-duration: 0.14s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-nav[data-highlight="true"] .jelly-nav-highlight,
+  .jelly-rim-soft,
+  .jelly-rim stop {
+    transition: none;
+  }
 }
 
 /* Custom slim scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
+  width: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090d;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #272733;
+  background: rgba(0, 0, 0, 0.22);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #e11d48;
+  background: rgba(0, 0, 0, 0.38);
+}
+
+.jelly-palette,
+.jelly-palette-wash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.jelly-palette-wash {
+  clip-path: circle(0px);
+}
+
+.jelly-stage-area {
+  position: relative;
+  width: min(100%, 26rem);
+  margin-inline: auto;
+}
+
+.jelly-stage-area .jelly-stage { width: 100%; }
+
+[data-webgl] :is(.jelly-stage, .jelly-model-preview, .jelly-carousel-main, .jelly-career-stage, .jelly-section-stage) .jelly-fallback {
+  visibility: hidden;
+}
+
+.jelly-model-preview {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.jelly-model-preview .jelly-fallback { width: 76%; }
+
+.jelly-fragment,
+.jelly-carousel-neighbor {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  width: clamp(4.3rem, 24%, 7.5rem);
+  color: inherit;
+  border-radius: 1.4rem;
+}
+
+.jelly-fragment {
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: grab;
+}
+
+.jelly-fragment:active { cursor: grabbing; }
+
+.jelly-fragment:focus-visible,
+.jelly-carousel-neighbor:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.jelly-fragment-label {
+  display: block;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 0.24rem 0.58rem;
+  color: inherit;
+  font-size: 0.7rem;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.jelly-fragment-merging,
+.jelly-fragment-settling {
+  transition: top 0.28s cubic-bezier(0.2, 0.75, 0.25, 1), left 0.28s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.jelly-fragment-merging { pointer-events: none; }
+
+.jelly-fragment-merging :is(.jelly-model-preview, .jelly-fragment-label) {
+  opacity: 0;
+  transition: opacity 0.38s ease-in;
+}
+
+.jelly-carousel-stage {
+  position: relative;
+  min-height: clamp(11rem, 28vw, 18rem);
+  display: grid;
+  place-items: stretch center;
+  touch-action: pan-y;
+}
+
+.jelly-carousel-main,
+.jelly-career-stage {
+  display: grid;
+  place-items: center;
+  width: min(100%, 20rem);
+  margin-inline: auto;
+}
+
+.jelly-career-stage { height: clamp(11rem, 28vw, 17rem); }
+
+.jelly-carousel-neighbor {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  transition: left 0.58s cubic-bezier(0.33, 1, 0.68, 1), transform 0.58s cubic-bezier(0.33, 1, 0.68, 1);
+}
+
+.jelly-carousel-neighbor[data-side="-1"] { left: 14%; }
+.jelly-carousel-neighbor[data-side="1"] { left: 86%; }
+
+.jelly-carousel-neighbor[data-side="0"] {
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.55);
+}
+
+.jelly-carousel-neighbor :is(.jelly-model-preview, .jelly-fragment-label) {
+  transition: opacity 0.36s ease-out;
+}
+
+.jelly-carousel-neighbor[data-side="0"] :is(.jelly-model-preview, .jelly-fragment-label) {
+  opacity: 0;
+}
+
+.jelly-carousel-stage > .jelly-fragment {
+  width: clamp(2.85rem, 13%, 6rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jelly-role-name > span {
+    display: inline-block;
+    animation: jelly-role-appear 0.42s ease-out both;
+  }
+
+  @keyframes jelly-role-appear {
+    from { opacity: 0.28; transform: scaleX(0.96); }
+    to { opacity: 1; transform: scaleX(1); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.jelly-carousel-neighbor, .jelly-carousel-neighbor *, .jelly-fragment-settling, .jelly-fragment-merging, .jelly-fragment-merging *) {
+    transition-duration: 1ms;
+  }
+}
+
+
+.jelly-section-stage {
+  display: grid;
+  place-items: center;
+  width: min(100%, 19rem);
+  height: clamp(8rem, 22vw, 13rem);
+  margin-inline: auto;
+}
+
+.jelly-section-area {
+  position: relative;
+  width: min(100%, 25rem);
+  margin-inline: auto;
+}
+
+.jelly-section-area .jelly-fragment {
+  width: clamp(3.25rem, 20%, 5.2rem);
+}
+
+.jelly-neighbor-model {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.jelly-fallback[data-shape="7"] { border-radius: 45% 55% 36% 38% / 54% 58% 39% 40%; aspect-ratio: 1.3; }
+.jelly-fallback[data-shape="9"] { border-radius: 24%; aspect-ratio: 1.18; }
+.jelly-fallback[data-shape="10"] { border-radius: 22% 22% 50% 50% / 13% 13% 65% 65%; }
+
+.jelly-section-preview {
+  width: min(68%, 10rem);
+  max-height: 100%;
+}
+
+.portrait-frame {
+  position: relative;
+  isolation: isolate;
+  perspective: 1200px;
+}
+
+.portrait-effect {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(var(--portrait-rotate-x, 0deg)) rotateY(var(--portrait-rotate-y, 0deg));
+  transition: transform 0.24s ease-out;
+}
+
+.portrait-crop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent);
+  mask-image: linear-gradient(to bottom, black 82%, transparent);
+}
+
+/* Show the upper 84% of both assets. The generated video mark is below this crop. */
+.portrait-media {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  width: auto;
+  height: 119%;
+  max-width: none;
+  transform: translateX(-50%);
+  user-select: none;
+  pointer-events: none;
+}
+
+.portrait-media[data-playing="true"]:not(.portrait-video) {
+  opacity: 0;
+}
+
+.portrait-video { opacity: 0.01; }
+.portrait-video[data-playing="true"] { opacity: 1; }
+
+.portrait-play {
+  position: absolute;
+  bottom: 16%;
+  right: 0.55rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-effect {
+    transform: none;
+    transition: none;
+  }
 }
