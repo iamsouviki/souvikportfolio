@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   FiChevronLeft,
   FiChevronRight,
@@ -27,7 +27,7 @@ import {
   FiRefreshCw,
 } from 'react-icons/fi';
 import { FaGithub, FaLinkedinIn } from 'react-icons/fa';
-import JellyCanvas from '../components/3d/JellyCanvas';
+const JellyCanvas = lazy(() => import('../components/3d/JellyCanvas'));
 import JellyPalette from '../components/3d/JellyPalette';
 import JellyPreview from '../components/3d/JellyPreview';
 import JellyFragments from '../components/home/JellyFragments';
@@ -285,23 +285,25 @@ export default function Home() {
     >
       <JellyPalette color={activeBg} anchorRef={anchorRef} />
 
-      {/* Live WebGL2 SDF Raymarching Jelly Mascot */}
-      <JellyCanvas
-        heroStageRef={jellyStageRef}
-        sceneRootRef={sceneRootRef}
-        anchorRef={anchorRef}
-        onDetach={detachFragment}
-        onMovePiece={moveFragment}
-        onDockPiece={dockFragment}
-        shape={activeShape}
-        split={activeSplit}
-        squishPulse={squishPulse}
-        offset={baseTheme.offset}
-        scale={baseTheme.scale}
-        jellyColor={activeJellyColor}
-        rimColor={activeRimColor}
-        paused={paused}
-      />
+      {/* Live WebGL2 SDF Raymarching Jelly Mascot (lazy-loaded for fast FCP) */}
+      <Suspense fallback={null}>
+        <JellyCanvas
+          heroStageRef={jellyStageRef}
+          sceneRootRef={sceneRootRef}
+          anchorRef={anchorRef}
+          onDetach={detachFragment}
+          onMovePiece={moveFragment}
+          onDockPiece={dockFragment}
+          shape={activeShape}
+          split={activeSplit}
+          squishPulse={squishPulse}
+          offset={baseTheme.offset}
+          scale={baseTheme.scale}
+          jellyColor={activeJellyColor}
+          rimColor={activeRimColor}
+          paused={paused}
+        />
+      </Suspense>
 
       {/* Floating Jelly-Glass Top Navigation */}
       <JellyNav
